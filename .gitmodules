@@ -1,0 +1,9 @@
+[submodule "applications/projeto-cinema"]
+	path = applications/projeto-cinema
+	url = https://github.com/elvisjuniorr/Projeto-Cinema.git
+[submodule "references/genia-original"]
+	path = references/genia-original
+	url = https://github.com/uffsoftwaretesting/GenIA-E2ETest.git
+[submodule "references/genia-platform"]
+	path = references/genia-platform
+	url = https://github.com/uffsoftwaretesting/GenIA-E2ETest-Platform.git
