@@ -1,0 +1,2 @@
+dataset/**/*.feature -text whitespace=-blank-at-eol
+prompts/reference/** -text
