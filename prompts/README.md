@@ -24,4 +24,17 @@ O [programa de 2025](../references/genia-original/genIAE2ETest.py#L115) lê o ar
 
 Uma cópia de template documenta o material publicado. Para reproduzir uma execução, também seriam necessários o texto efetivamente renderizado, o papel da mensagem, o modelo, os parâmetros e a forma de validação usados naquela rodada. Os textos embutidos no código permanecem disponíveis no submódulo.
 
-O piloto usará uma adaptação própria e versionada em `prompts/level-1/`. Registrar a referência, a diferença textual e a justificativa de cada alteração. Usar apenas o texto do cenário selecionado como dado variável. Evitar a inclusão de exemplos de saída, JSONs intermediários ou scripts dos autores.
+## Adaptação de modularização v1
+
+O [template do piloto](level-1/modularization-v1.txt) deriva de [TestCaseRestructuring.txt](reference/genia-original/Prompts/TestCaseRestructuring.txt). Preserva a função do modelo, os objetivos, a regra de que uma ação de navegação encerra o módulo de origem, os campos e a exigência de `extracted_data` vazio.
+
+| Alteração | Justificativa |
+| --- | --- |
+| Marcador único `{Test_Case}` | Inserir a descrição limpa inteira uma vez, com o cabeçalho de URLs |
+| Preservar protocolo e caminho | O corpus mistura HTTP e HTTPS |
+| Agrupar por visita, permitindo retornar a uma URL | Manter a ordem de navegação quando a página reaparece |
+| Reproduzir título e passos sem prefixos numéricos e sem acréscimos | Permitir comparação textual independente e rastrear perdas de verificações |
+| Remover o exemplo de navegação por login | Evitar que um exemplo do template antecipe a separação de páginas do piloto |
+| Solicitar um único objeto JSON, sem texto adicional | Validar diretamente a resposta bruta, sem reparo automático |
+
+A mensagem tem papel `user`. O [compositor](../src/level1/scenario.ts) concatena as duas partes do template com o conteúdo de um único arquivo. O avaliador e a simulação ficam fora da composição. Cada mudança metodológica futura exige nova versão de template e registro da condição experimental.

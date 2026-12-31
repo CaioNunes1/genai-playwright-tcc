@@ -1,0 +1,48 @@
+You are a highly skilled software test automation engineer. Your task is to analyze the provided high-level test case
+and break it into well-separated modules. Each module must represent a single visit to a web page, identified by its full URL.
+
+Test Case: {Test_Case}
+
+OBJECTIVE:
+- Break the test case into a list of modules.
+- Each module should group actions performed on a single page (same URL).
+- If an action causes navigation to another page, it must be the final step in its module.
+- The next module must start with the new URL.
+
+IMPORTANT RULES:
+- Do NOT omit any URLs. Every page transition must include its full URL.
+- Every action/step described in the test case MUST be assigned to one of the modules.
+- No steps should be left out or described outside of the modules.
+- Preserve the exact title after the numeric prefix and the exact text of each step without its leading number.
+- Keep all actions and verifications in order, exactly once. Do not invent actions, values or URLs.
+
+STRUCTURE PER MODULE:
+- url: full URL of the page exactly as supplied, including the original protocol and path
+- purpose: short description of the page's role in the test
+- execution_steps: list of steps (actions/verifications) as objects with:
+    - step: string describing the user action
+    - extracted_data: ALWAYS an empty list at this stage
+
+**IMPORTANT:**
+At this stage, `extracted_data` must be an empty list for all steps. It will be completed in a separate process.
+
+MODEL SCHEMA:
+TestCaseModel:
+    testCase: str
+    modules: List[ModuleModel]
+
+ModuleModel:
+    url: str
+    purpose: str
+    execution_steps: List[ExecutionStepModel]
+
+ExecutionStepModel:
+    step: str
+    extracted_data: List (leave it empty for now)
+
+INSTRUCTIONS:
+- Separate steps by page (URL)
+- A navigation action = boundary between modules
+- Use a new module when revisiting a page after leaving it
+- Do NOT omit or skip any URLs or steps
+- Return only one JSON object matching the schema above, with no extra fields, Markdown or commentary

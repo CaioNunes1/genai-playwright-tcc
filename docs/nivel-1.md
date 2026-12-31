@@ -39,7 +39,17 @@ Manter a divisão esperada, a contagem esperada e a rubrica de correção fora d
 
 ## Registro de cada tentativa
 
-Criar um diretório exclusivo em `runs/<run-id>/<id>/` por tentativa. Gravar a configuração antes da chamada, depois a resposta bruta, o JSON validado quando disponível e o relatório de verificação. Preservar tentativas interrompidas com estado incompleto.
+Criar um diretório exclusivo em `runs/<modo>/<run-id>/<id>/` por tentativa. Gravar a configuração antes da chamada, depois a resposta bruta, o JSON validado quando disponível e o relatório de verificação. Preservar tentativas interrompidas com estado incompleto.
+
+### Decisões de implementação do piloto
+
+- A versão [modularization-v1](../prompts/level-1/modularization-v1.txt) usa o template de 2025 como referência. O [histórico de adaptações](../prompts/README.md) explica as mudanças. O formato de transporte é uma mensagem de usuário e a validação ocorre localmente, após a resposta. Essa condição deve ser identificada nas comparações com a implementação Python.
+- A simulação produz um objeto determinístico derivado do texto do TC03. Ela verifica o encadeamento de leitura, armazenamento, validação e avaliação. Excluir `simulate` e `dry-run` dos denominadores de desempenho do modelo.
+- Na primeira rodada autorizada, o adaptador solicita até 4.096 tokens de saída e deixa os demais parâmetros de amostragem nos padrões do provedor. Registrar o modelo retornado, revisar o teto financeiro previamente e contabilizar uma tentativa por execução. A restrição de tamanho é uma decisão do piloto sujeita a revisão após observar o motivo de parada.
+- A validação estrutural exige os campos do esquema, objetos sem campos extras, textos e listas de módulos e passos não vazios, URLs HTTP(S) completas e listas de extração vazias. Respostas truncadas, mesmo que contenham JSON analisável, ficam registradas como incompletas. A avaliação textual e o parecer humano sobre `purpose` são independentes.
+- Revisar `raw.txt`, `validated.json` e `evaluation.json` após a geração autorizada. Anotar a coerência dos propósitos, intervenções e minutos de revisão em `review.md` da mesma rodada. A ausência da revisão mantém o parecer humano pendente.
+
+### Dados a registrar
 
 - Registrar ID, horário UTC, versão do código, revisões dos submódulos, versões de Node e SDK, hashes da entrada, do template e da mensagem enviada.
 - Anotar provedor, modelo solicitado e retornado, parâmetros efetivos, limite de saída, motivo de parada, duração em ms e estado da tentativa.

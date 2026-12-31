@@ -1,2 +1,4 @@
 dataset/**/*.feature -text whitespace=-blank-at-eol
+dataset/LICENSE -text
+prompts/level-1/** text eol=lf
 prompts/reference/** -text

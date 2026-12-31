@@ -28,7 +28,50 @@ Se precisar configurar o acesso no PowerShell, preserve qualquer arquivo existen
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Preencha localmente `ANTHROPIC_API_KEY` e `LLM_MODEL` com a chave e o identificador exato do modelo autorizado. O modelo inicial informado é Claude Haiku 5.5. O Git ignora `.env`. O programa [anthropic.ts](src/llm/anthropic.ts) executa um teste de conexão faturável ao ser carregado. Seu limite de 50 tokens se aplica ao teste de conexão. Reserve chamadas para rodadas autorizadas.
+Preencha localmente `ANTHROPIC_API_KEY` e `LLM_MODEL` com a chave e o identificador exato do modelo autorizado. O Git ignora `.env` e `runs/`. Somente o modo `--live` carrega a configuração da Anthropic. A importação do adaptador é livre de chamadas.
+
+## Nível 1 — Modularização de cenários
+
+Execute os comandos na raiz do clone Git após `npm ci`. O piloto usa [App1-TestCase3.feature](dataset/automation-exercise/App1-TestCase3.feature). O preparo e a simulação local funcionam sem chave, navegador ou acesso ao site.
+
+| Comando | Efeito |
+| --- | --- |
+| `npm run level1` ou `npm run level1 -- --dry-run` | Prepara o prompt e salva configuração e métricas locais. Encerra em `prepared`. |
+| `npm run level1 -- --simulate` | Processa uma resposta determinística construída localmente a partir do texto do piloto e grava os artefatos. |
+| `npm test` | Exercita o leitor, composição, validação, avaliação, persistência e falhas com dados simulados em pasta temporária. |
+| `npm run typecheck` | Verifica os tipos TypeScript de código e testes. |
+| `node scripts/check-materials.mjs` | Audita as entradas e os materiais de referência nos commits fixados. |
+
+### Primeira geração após autorização
+
+Antes da rodada, revise o `prompt.txt` do modo padrão e defina modelo, orçamento e autorização para **uma chamada**. O comando a seguir ativa a API paga, com limite de 4.096 tokens de saída e zero novas tentativas automáticas.
+
+```sh
+npm run level1 -- --live
+```
+
+O limite de saída controla tokens gerados. O orçamento financeiro é conferido pelo pesquisador antes da chamada. Cada nova execução com `--live` requer autorização. Falhas do provedor e respostas inválidas retornam código de saída 1. Os diagnósticos de comunicação omitem o conteúdo das exceções do SDK.
+
+### Artefatos por execução
+
+Cada tentativa recebe um UUID exclusivo em `runs/<modo>/<uuid>/App1-TestCase3/`. As pastas `dry-run`, `simulate` e `live` identificam a origem. Use apenas `live` nas análises experimentais. A escrita exclusiva protege arquivos anteriores. Uma tentativa sem `metrics.json` final deve ser tratada como incompleta.
+
+| Arquivo | Conteúdo e condição |
+| --- | --- |
+| `config.json` e `prompt.txt` | Configuração antes da geração, versões, SHA-256 do código, cenário, template e mensagem, além da mensagem exata |
+| `raw.txt` | Texto original recebido, inclusive JSON inválido, comentários ou truncamento |
+| `response.json` | Corpo da resposta retornada pelo SDK quando disponível, incluindo blocos e uso |
+| `validation.json` | Resultado estrutural, com caminhos dos campos divergentes quando aplicável |
+| `validated.json` | Objeto reserializado apenas após validação estrutural bem-sucedida. O texto original permanece em `raw.txt` |
+| `evaluation.json` | Comparação independente de título, visitas, URLs, passos, ordem, omissões, repetições e verificações. O sentido de cada `purpose` requer revisão humana |
+| `failure.json` | Falha de comunicação ou geração, quando ocorrer |
+| `metrics.json` | Identificação, data UTC, modo, modelos solicitado e retornado, tokens, motivo de parada, tempo, custo e estado da validação |
+
+O estado `validated` indica conformidade estrutural. Verifique `evaluation.json` para a fidelidade ao texto e a divisão entre páginas. O avaliador aceita numeração inicial e espaços periféricos ao comparar passos. Uma paráfrase pode falhar nessa comparação literal. Só a resposta bruta preserva a formatação original.
+
+`totalMs` mede o intervalo local até a preparação das métricas. `generationMs` mede a chamada ao provedor, incluindo o tempo até uma falha. Em modos locais, modelo, tokens, latência de geração e custo ficam `null`. O registro de falha do provedor deixa `validationSuccess` em `null` quando falta resposta para validar.
+
+O [cálculo de custo](src/level1/cost.ts) usa tarifas verificadas em USD por milhão de tokens do modelo retornado. O catálogo começa vazio. Registre provedor, identificador exato, fonte, data de conferência e preços antes de estimar. A ausência de tarifa, uso desconhecido ou cache sem preço aplicável produz `estimatedCost: null` e uma justificativa. Preserve os registros de falhas e mantenha intervenções manuais em arquivo próprio na pasta da rodada.
 
 ## Estado do projeto
 
@@ -39,8 +82,11 @@ Preencha localmente `ANTHROPIC_API_KEY` e `LLM_MODEL` com a chave e o identifica
 | [scripts/check-materials.mjs](scripts/check-materials.mjs) | Conferência local dos materiais e revisões |
 | [docs/nivel-1.md](docs/nivel-1.md) | Plano do piloto, critérios de aceitação e medições |
 | [AGENTS.md](AGENTS.md) | Contexto e regras de trabalho para futuras sessões |
+| [src/level1](src/level1) | Leitura e composição (`scenario.ts`), execução (`cli.ts`, `run.ts`), simulação, validação, avaliação, persistência e custo |
+| [src/llm](src/llm) | Contrato independente do fornecedor e adaptador Anthropic com inicialização sob demanda |
+| [tests/level1.test.ts](tests/level1.test.ts) | Testes locais com o executor nativo de Node e tsx |
 
-O projeto usa CommonJS, TypeScript, tsx, Playwright Test, dotenv e o SDK da Anthropic. O lockfile fixa as dependências. A configuração TypeScript dedicada, o pipeline do Nível 1 e a suíte Playwright estão pendentes. O comando `npm test` ainda é o padrão de inicialização do npm. A validação disponível nesta fase é a conferência dos materiais.
+O projeto usa CommonJS, TypeScript, tsx, Playwright Test, dotenv e o SDK da Anthropic. O lockfile fixa as dependências. A execução e a rubrica estão restritas ao piloto do AutomationExercise. Os níveis 2 e 3 dependem da revisão experimental.
 
 ## Referências e perguntas de pesquisa
 
