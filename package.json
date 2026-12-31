@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "level1": "tsx src/level1/cli.ts",
+    "level1:replay": "tsx src/level1/replay.ts",
     "test": "tsx --test tests/level1.test.ts",
     "typecheck": "tsc --noEmit"
   },

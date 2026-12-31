@@ -38,11 +38,12 @@ Execute os comandos na raiz do clone Git após `npm ci`. O piloto usa [App1-Test
 | --- | --- |
 | `npm run level1` ou `npm run level1 -- --dry-run` | Prepara o prompt e salva configuração e métricas locais. Encerra em `prepared`. |
 | `npm run level1 -- --simulate` | Processa uma resposta determinística construída localmente a partir do texto do piloto e grava os artefatos. |
+| `npm run level1:replay -- <uuid>` | Reavalia offline uma resposta Anthropic arquivada do piloto. Grava o diagnóstico em uma nova pasta `runs/replay/`. |
 | `npm test` | Exercita o leitor, composição, validação, avaliação, persistência e falhas com dados simulados em pasta temporária. |
 | `npm run typecheck` | Verifica os tipos TypeScript de código e testes. |
 | `node scripts/check-materials.mjs` | Audita as entradas e os materiais de referência nos commits fixados. |
 
-### Primeira geração após autorização
+### Geração após autorização
 
 Antes da rodada, revise o `prompt.txt` do modo padrão e defina modelo, orçamento e autorização para **uma chamada**. O comando a seguir ativa a API paga, com limite de 4.096 tokens de saída e zero novas tentativas automáticas.
 
@@ -51,6 +52,18 @@ npm run level1 -- --live
 ```
 
 O limite de saída controla tokens gerados. O orçamento financeiro é conferido pelo pesquisador antes da chamada. Cada nova execução com `--live` requer autorização. Falhas do provedor e respostas inválidas retornam código de saída 1. Os diagnósticos de comunicação omitem o conteúdo das exceções do SDK.
+
+### Reavaliação local de uma geração
+
+Para reproduzir a análise do primeiro TC03, execute na raiz do projeto com os artefatos locais disponíveis.
+
+```sh
+npm run level1:replay -- 838dfc99-4861-4e14-b3e1-a7406ea2ec0d
+```
+
+O comando lê `runs/live/<uuid>/App1-TestCase3/` e confere o vínculo com o cenário, o hash da mensagem original e a igualdade exata entre o texto extraído de `response.json` e `raw.txt`. A única mensagem processada é a resposta salva. O processo dispensa credenciais e usa o mesmo extrator e validador da geração.
+
+A pasta `runs/replay/<novo-uuid>/App1-TestCase3/` guarda a procedência em `config.json`, a decisão estrutural em `validation.json` e o estado em `metrics.json`. Quando a estrutura passa, também grava `validated.json` e `evaluation.json`. O corpo integral continua em `live`. Para análise estatística, associe a revisão à geração por `sourceRunId` e contabilize tempo de geração, tokens e custo uma única vez na tentativa de origem. Consulte o [registro da correção do TC03](docs/nivel-1.md#reavaliação-offline-do-tc03).
 
 ### Artefatos por execução
 

@@ -72,15 +72,24 @@ export async function run(options: Options = { mode: 'dry-run' }) {
 
   save('raw.txt', result.text);
   if (result.response !== undefined) save('response.json', result.response);
+  const validation = validateAndSave(scenario, result, save);
+  return finish(validation.valid ? 'validated' : 'invalid', validation);
+}
+
+export function validateAndSave(
+  scenario: Scenario,
+  result: Pick<Generation, 'text' | 'complete'>,
+  save: ReturnType<typeof createRun>['save'],
+) {
   const validation: Validation = result.complete
     ? validate(result.text)
-    : { valid: false, kind: 'incomplete', errors: ['Resposta incompleta ou com blocos inesperados.'] };
+    : { valid: false, kind: 'incomplete', errors: ['Parada inesperada, bloco incompatível ou texto ausente.'] };
   if (!validation.valid) {
     save('validation.json', validation);
-    return finish('invalid', validation);
+    return validation;
   }
   save('validated.json', validation.value);
   save('validation.json', { valid: true, errors: [] });
   save('evaluation.json', evaluatePilot(scenario, validation.value));
-  return finish('validated', validation);
+  return validation;
 }

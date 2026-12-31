@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { VERSION } from '@anthropic-ai/sdk/version';
 import { config } from 'dotenv';
+import { extractAnthropicText } from './anthropic-response.js';
 import type { Provider } from './provider.js';
 
 export function createAnthropicProvider(): Provider {
@@ -20,12 +21,9 @@ export function createAnthropicProvider(): Provider {
         max_tokens: maxTokens,
         messages: [{ role: 'user', content: prompt }],
       });
-      const text = response.content.filter(block => block.type === 'text')
-        .map(block => block.text).join('');
       return {
-        text,
+        ...extractAnthropicText(response),
         model: response.model,
-        complete: response.stop_reason === 'end_turn' && response.content.every(block => block.type === 'text'),
         stopReason: response.stop_reason,
         inputTokens: response.usage.input_tokens,
         outputTokens: response.usage.output_tokens,

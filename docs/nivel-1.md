@@ -56,6 +56,21 @@ Criar um diretório exclusivo em `runs/<modo>/<run-id>/<id>/` por tentativa. Gra
 - Separar tokens de entrada e saída, leitura e escrita de cache quando disponíveis, tarifário com data, moeda e custo calculado por categoria. Marcar valores indisponíveis como ausentes. Registrar falhas e cobranças associadas a cada tentativa.
 - Guardar diagnóstico automático, revisão humana, tempo de correção e alterações manuais. Manter o original separado de qualquer versão corrigida. Excluir credenciais e cabeçalhos de autenticação.
 
+## Reavaliação offline do TC03
+
+Em 31/12/2026 a primeira geração de `App1-TestCase3` com `claude-haiku-5-5` terminou em `end_turn`. O envelope continha `thinking` seguido de `text`. A condição anterior exigia que todos os blocos fossem textuais. O bloco auxiliar fez a geração receber `complete: false`. O pipeline gravou `invalid` e `incomplete` antes de analisar o JSON. O texto extraído coincidiu integralmente com `raw.txt`.
+
+O [extrator compartilhado](../src/llm/anthropic-response.ts) exige `end_turn` e pelo menos um texto com conteúdo. Ele aceita `thinking` e `redacted_thinking` como auxiliares, lê apenas o campo `text` dos blocos textuais e concatena esses trechos em ordem sem separadores. A conferência de espaços em branco serve apenas para detectar ausência de texto. O validador recebe o texto integral. Outras paradas, inclusive recusa e limite de tokens, bem como chamadas de ferramentas e blocos desconhecidos, continuam classificadas como `incomplete`. Um texto completo com sintaxe inválida segue para `invalid_json`. Não há reparo de JSON.
+
+| Registro | Identificador | Resultado |
+| --- | --- | --- |
+| Geração original em `runs/live/` | `838dfc99-4861-4e14-b3e1-a7406ea2ec0d` | `invalid` com `incomplete` na regra anterior |
+| Reavaliação em `runs/replay/` | `d6446c6c-c9f9-443e-8f90-594b1edf43d0` | `validated`, com aprovação na rubrica automática |
+
+A reavaliação encontrou dois módulos com quatro passos cada, cobertura de 8/8, verificações 3, 5 e 8 e todas as listas `extracted_data` vazias. A sequência, as URLs e as fronteiras passaram na conferência. A revisão humana de `purpose` permanece pendente. O erro observado pertence ao tratamento local do envelope. A revisão mantém a mesma unidade experimental e o mesmo texto gerado.
+
+O [comando de reavaliação](../src/level1/replay.ts) registra o UUID de origem, as versões de código, os tipos dos blocos, a classificação anterior e os hashes SHA-256 do cenário, mensagem, resposta e texto bruto. Os valores de consumo pertencem exclusivamente à geração original. Contar essa geração uma vez e identificar a mudança de regra ao relatar a validade estrutural. A reavaliação usa os dados arquivados e mantém as métricas de geração em `null`.
+
 ## Medições e decisão de avanço
 
 | Dimensão | Medição proposta |

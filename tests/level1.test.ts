@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { sha256 } from '../src/level1/artifacts.js';
+import { extractAnthropicText } from '../src/llm/anthropic-response.js';
+import { createRun, sha256 } from '../src/level1/artifacts.js';
 import { evaluatePilot } from '../src/level1/evaluate.js';
+import { replay } from '../src/level1/replay.js';
 import { run } from '../src/level1/run.js';
 import { composePrompt, pilot, readScenario } from '../src/level1/scenario.js';
 import { simulate } from '../src/level1/simulate.js';
@@ -17,6 +19,88 @@ const simulated = simulate(scenario);
 function sample(): TestCaseModel {
   return JSON.parse(simulated.text);
 }
+
+const textBlock = { type: 'text', text: simulated.text };
+for (const type of ['thinking', 'redacted_thinking']) {
+  test(`end_turn com ${type} e text usa exclusivamente o texto final`, () => {
+    const result = extractAnthropicText({ stop_reason: 'end_turn', content: [{ type }, textBlock] });
+    assert.equal(result.complete, true);
+    assert.equal(result.text, simulated.text);
+    assert(validate(result.text).valid);
+  });
+}
+
+test('preserva espaços e concatena os blocos text em ordem sem corrigir o JSON', () => {
+  const result = extractAnthropicText({
+    stop_reason: 'end_turn',
+    content: [
+      { type: 'thinking' }, { type: 'text', text: ' \n' + simulated.text.slice(0, 5) },
+      { type: 'redacted_thinking' }, { type: 'text', text: simulated.text.slice(5) + '\r\n' },
+    ],
+  });
+  assert.equal(result.text, ' \n' + simulated.text + '\r\n');
+  assert.equal(result.complete, true);
+  const fenced = '```json\n' + simulated.text + '\n```';
+  const raw = extractAnthropicText({ stop_reason: 'end_turn', content: [{ type: 'text', text: fenced }] });
+  assert.equal(raw.text, fenced);
+  assert.equal(validate(raw.text).valid, false);
+});
+
+for (const stop_reason of ['max_tokens', 'model_context_window_exceeded', 'refusal', 'tool_use',
+  'pause_turn', 'stop_sequence', 'schema_enforcement_failed', null]) {
+  test(`parada ${stop_reason} rejeitada mesmo com JSON completo`, () => {
+    const result = extractAnthropicText({ stop_reason, content: [{ type: 'thinking' }, textBlock] });
+    assert.equal(result.complete, false);
+    assert.equal(result.text, simulated.text);
+  });
+}
+
+for (const type of ['tool_use', 'server_tool_use', 'refusal', 'unknown']) {
+  test(`bloco ${type} invalida end_turn mesmo com texto válido`, () => {
+    const result = extractAnthropicText({ stop_reason: 'end_turn', content: [textBlock, { type }] });
+    assert.equal(result.complete, false);
+    assert.equal(result.text, simulated.text);
+  });
+}
+
+test('exige pelo menos um bloco textual com conteúdo', () => {
+  for (const content of [[], [{ type: 'thinking' }], [{ type: 'redacted_thinking' }],
+    [{ type: 'text', text: '' }], [{ type: 'text', text: '  \r\n' }], [{ type: 'text' }],
+    [textBlock, { type: 'text', text: null }]]) {
+    assert.equal(extractAnthropicText({ stop_reason: 'end_turn', content }).complete, false);
+  }
+});
+
+test('reavaliação local preserva os originais, vincula a origem e recusa texto divergente', () => {
+  const source = createRun(root, 'live', pilot);
+  const { prompt } = composePrompt(scenario);
+  source.save('config.json', {
+    runId: source.runId, mode: 'live', provider: 'anthropic', scenarioId: pilot,
+    scenarioSha256: sha256(scenario.source), promptSha256: sha256(prompt),
+  });
+  source.save('metrics.json', {
+    runId: source.runId, status: 'invalid', validationFailure: 'incomplete', stopReason: 'end_turn',
+  });
+  source.save('validation.json', { valid: false, kind: 'incomplete' });
+  source.save('prompt.txt', prompt);
+  source.save('response.json', { stop_reason: 'end_turn', content: [{ type: 'thinking' }, textBlock] });
+  source.save('raw.txt', simulated.text);
+  const snapshot = () => readdirSync(source.directory).sort().map(file =>
+    [file, sha256(readFileSync(join(source.directory, file), 'utf8'))]);
+  const before = snapshot();
+  const { directory, metrics } = replay(source.runId, root);
+  assert.equal(metrics.mode, 'replay');
+  assert.equal(metrics.sourceRunId, source.runId);
+  assert.equal(metrics.validationSuccess, true);
+  assert.equal(metrics.inputTokens, null);
+  assert.equal(metrics.generationMs, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, 'validated.json'), 'utf8')), sample());
+  assert(!existsSync(join(directory, 'response.json')));
+  assert.notEqual(replay(source.runId, root).directory, directory);
+  assert.deepEqual(snapshot(), before);
+  writeFileSync(join(source.directory, 'raw.txt'), simulated.text + ' ');
+  assert.throws(() => replay(source.runId, root), /Divergência/);
+});
 
 test('o piloto fornece o único bloco interpolado e preserva URLs e passos', () => {
   assert.equal(scenario.steps.length, 8);
